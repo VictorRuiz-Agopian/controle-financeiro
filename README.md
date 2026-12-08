@@ -8,6 +8,8 @@ categorias, saldo atual, resumo mensal e gráfico.
 
 - **Front-end:** arquivo `index.html` estático único (JavaScript + CSS),
   na raiz do projeto.
+- **Demo:** guarda os dados só no navegador de cada visitante
+  (localStorage) e não faz nenhuma requisição de rede.
 - **Back-end:** Python com FastAPI + SQLite, em `server/`
   (sem ORM — usa o módulo `sqlite3` da biblioteca padrão).
 
@@ -50,25 +52,22 @@ com um servidor estático:
 python -m http.server
 ```
 
-Por padrão o front-end usa a API pública hospedada no Render (plano
-gratuito). Para apontar para o backend local, troque a linha no topo
-do `index.html`:
-
-```js
-var API_BASE = "http://127.0.0.1:8000";
-```
+O demo não depende de nenhum servidor: os dados ficam salvos só no
+navegador de cada visitante (localStorage) e nenhuma requisição é
+feita a uma API. O backend em Python (FastAPI + SQLite) continua no
+repositório, na pasta `server/`, como a parte full-stack do projeto —
+para rodá-lo localmente, veja "Como rodar o backend local" acima.
 
 ## Dados de exemplo
 
-Na primeira execução, quando o banco está vazio, ele é populado com as
-mesmas **7 transações de exemplo** do aplicativo — Salário mensal
+Na primeira visita, quando ainda não há dados salvos no navegador, o
+demo carrega as mesmas **7 transações de exemplo** — Salário mensal
 (R$ 3.500,00), Projeto freelance (R$ 800,00), Aluguel (R$ 1.200,00),
 Supermercado (R$ 456,70), Conta de luz (R$ 189,90), Transporte por
 aplicativo (R$ 132,40) e Streaming de música (R$ 21,90) —, com saldo
-inicial de **R$ 2.299,10**.
+inicial de **R$ 2.299,10**. (O backend usa os mesmos 7 exemplos para
+popular o banco vazio, quando rodado localmente.)
 
-> **Atenção:** no demo público, os dados são **compartilhados entre
-> os visitantes** — se alguém apagar um exemplo, ele some para todos
-> até o serviço reiniciar e os 7 exemplos voltarem. No plano gratuito
-> do Render o serviço hiberna após inatividade, e a primeira
-> requisição pode levar ~50s ou mais.
+> Os dados do demo ficam salvos só no navegador de cada visitante
+> (localStorage): cada pessoa vê apenas as próprias transações. O
+> botão "Restaurar exemplos" volta as 7 transações de exemplo.

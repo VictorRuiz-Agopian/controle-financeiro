@@ -374,13 +374,20 @@
       }
       .vazio, .carregando, .erro-carga { color: var(--texto-suave); font-size: 0.95rem; margin: 0.2rem 0; }
       .erro-carga { color: var(--despesa); font-weight: 600; }
-      .btn-repetir {
-        margin-top: 0.7rem;
+      .acoes-demo {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-top: 1rem;
+      }
+      .acoes-demo .dica-carga { margin: 0; flex: 1 1 16rem; }
+      .btn-restaurar {
         min-height: 2.75rem;
-        border: none;
+        border: 1px solid var(--borda);
         border-radius: 999px;
-        background: var(--destaque);
-        color: var(--destaque-texto);
+        background: var(--superficie-2);
+        color: var(--texto);
         font-weight: 700;
         padding: 0 1.2rem;
       }
@@ -486,14 +493,13 @@
         <section class="secao" id="secaoLista">
           <h2 id="tituloLista">Transações</h2>
           <p class="carregando" id="msgCarregando">Carregando transações salvas…</p>
-          <p class="dica-carga" id="dicaCarga">A primeira carga pode demorar um pouco enquanto o servidor acorda.</p>
-          <div id="blocoErro" hidden>
-            <p class="erro-carga">Não foi possível carregar as transações do banco de dados.</p>
-            <button class="btn-repetir" id="btnRepetir" type="button">Tentar novamente</button>
-          </div>
           <p class="erro-carga" id="msgErroAcao" hidden></p>
           <p class="vazio" id="msgVazio" hidden>Nenhuma transação neste mês. Toque em “Nova transação” para lançar a primeira.</p>
           <ul class="tx-lista" id="listaTx"></ul>
+          <div class="acoes-demo">
+            <p class="dica-carga">Os dados ficam salvos só neste navegador — cada visitante vê apenas as próprias transações.</p>
+            <button class="btn-restaurar" id="btnRestaurar" type="button">Restaurar exemplos</button>
+          </div>
         </section>
       </div>
 
@@ -502,17 +508,27 @@
 
     <script>
       "use strict";
-      var API_BASE = "https://controle-financeiro-1132.onrender.com";
+      var CHAVE_DADOS = "controle-financeiro:transacoes";
       var CATEGORIAS_BASE = ["Salário", "Trabalho extra", "Alimentação", "Moradia", "Transporte", "Contas e serviços", "Saúde", "Lazer", "Educação", "Compras", "Outros"];
-      var TIMEOUT_MS = 120000;
-      var TENTATIVAS = 3;
+      // Transações de exemplo (iguais às do backend, em server/main.py).
+      // "day" é o dia do mês atual; na hora de carregar, o dia é limitado
+      // ao dia de hoje, para nunca criar data futura.
+      var EXEMPLOS = [
+        { description: "Salário mensal", amount_cents: 350000, kind: "receita", category: "Salário", day: 5 },
+        { description: "Projeto freelance", amount_cents: 80000, kind: "receita", category: "Trabalho extra", day: 12 },
+        { description: "Aluguel", amount_cents: 120000, kind: "despesa", category: "Moradia", day: 10 },
+        { description: "Supermercado", amount_cents: 45670, kind: "despesa", category: "Alimentação", day: 8 },
+        { description: "Conta de luz", amount_cents: 18990, kind: "despesa", category: "Contas e serviços", day: 15 },
+        { description: "Transporte por aplicativo", amount_cents: 13240, kind: "despesa", category: "Transporte", day: 6 },
+        { description: "Streaming de música", amount_cents: 2190, kind: "despesa", category: "Lazer", day: 3 }
+      ];
+      var proximoId = 1;
 
       var fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
       var estado = {
         transacoes: [],
         carregando: true,
-        erroCarga: false,
         ano: null,
         mes: null, // 0-11
         formAberto: false,
@@ -564,62 +580,63 @@
       });
       iconeTema();
 
-      /* ---------------- API ---------------- */
-      function requisicao(metodo, caminho, corpo, timeoutMs) {
-        var ctrl = new AbortController();
-        var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || TIMEOUT_MS);
-        var opcoes = { method: metodo, signal: ctrl.signal, headers: {} };
-        if (corpo !== undefined) {
-          opcoes.headers["Content-Type"] = "application/json";
-          opcoes.body = JSON.stringify(corpo);
-        }
-        return fetch(API_BASE + caminho, opcoes).then(function (resp) {
-          clearTimeout(timer);
-          return resp;
-        }, function (err) {
-          clearTimeout(timer);
-          throw err;
+      /* ---------------- Dados locais ---------------- */
+      // Os dados ficam salvos só no navegador de cada visitante
+      // (localStorage). O demo não faz nenhuma requisição de rede.
+      function dataExemplo(dia) {
+        var hoje = new Date();
+        var d = Math.min(dia, hoje.getDate());
+        return hoje.getFullYear() + "-" + pad2(hoje.getMonth() + 1) + "-" + pad2(d);
+      }
+      function exemplos() {
+        return EXEMPLOS.map(function (item, i) {
+          return {
+            id: i + 1,
+            description: item.description,
+            amount_cents: item.amount_cents,
+            kind: item.kind,
+            category: item.category,
+            date: dataExemplo(item.day),
+            is_example: true
+          };
         });
       }
-
-      function mensagemErro(resp) {
-        return resp.text().then(function (texto) {
-          var msg = "";
-          try {
-            var j = JSON.parse(texto);
-            msg = j.detail || j.error || j.message || "";
-          } catch (e) { msg = texto; }
-          if (!msg) msg = "erro " + resp.status;
-          return msg;
-        });
+      function salvar() {
+        try {
+          localStorage.setItem(CHAVE_DADOS, JSON.stringify(estado.transacoes));
+          return true;
+        } catch (e) { return false; }
       }
-
+      function atualizarProximoId() {
+        proximoId = estado.transacoes.reduce(function (m, t) {
+          return Math.max(m, t.id || 0);
+        }, 0) + 1;
+      }
       function carregar() {
         estado.carregando = true;
-        estado.erroCarga = false;
         renderizar();
-        var tentativa = 0;
-        function tentar() {
-          tentativa++;
-          return requisicao("GET", "/api/transactions").then(function (resp) {
-            if (!resp.ok) throw new Error("HTTP " + resp.status);
-            return resp.json();
-          }).then(function (lista) {
-            estado.transacoes = Array.isArray(lista) ? lista : [];
-            estado.carregando = false;
-            renderizar();
-          }).catch(function () {
-            if (tentativa < TENTATIVAS) {
-              return new Promise(function (res) { setTimeout(res, 3000); }).then(tentar);
-            }
-            estado.carregando = false;
-            estado.erroCarga = true;
-            renderizar();
-          });
+        var salvas = null;
+        try {
+          salvas = JSON.parse(localStorage.getItem(CHAVE_DADOS) || "null");
+        } catch (e) { salvas = null; }
+        if (Array.isArray(salvas)) {
+          estado.transacoes = salvas;
+        } else {
+          estado.transacoes = exemplos();
+          salvar();
         }
-        return tentar();
+        atualizarProximoId();
+        estado.carregando = false;
+        renderizar();
       }
-      $("btnRepetir").addEventListener("click", carregar);
+      function restaurarExemplos() {
+        estado.transacoes = exemplos();
+        estado.confirmandoExclusao = null;
+        atualizarProximoId();
+        salvar();
+        renderizar();
+      }
+      $("btnRestaurar").addEventListener("click", restaurarExemplos);
 
       /* ---------------- Cálculos ---------------- */
       function totaisMes(ano, mes) {
@@ -651,8 +668,6 @@
         $("tituloLista").textContent = "Transações de " + capitalizar(new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date(estado.ano, estado.mes, 1)));
 
         $("msgCarregando").hidden = !estado.carregando;
-        $("dicaCarga").hidden = !estado.carregando;
-        $("blocoErro").hidden = estado.carregando || !estado.erroCarga;
 
         if (estado.carregando) {
           $("saldoValor").textContent = "Carregando…";
@@ -666,18 +681,6 @@
           $("listaTx").innerHTML = "";
           return;
         }
-        if (estado.erroCarga) {
-          $("saldoValor").textContent = "—";
-          $("receitasMes").textContent = "—";
-          $("despesasMes").textContent = "—";
-          $("resultadoMes").textContent = "";
-          $("secaoGrafico").hidden = true;
-          $("secaoCategorias").hidden = true;
-          $("msgVazio").hidden = true;
-          $("listaTx").innerHTML = "";
-          return;
-        }
-
         var saldo = saldoTotal();
         $("saldoValor").textContent = fmtBRL.format(saldo);
         $("saldoValor").classList.toggle("negativo", saldo < 0);
@@ -798,7 +801,7 @@
       function renderizarLista() {
         $("msgErroAcao").hidden = true;
         var lista = transacoesDoMes();
-        $("msgVazio").hidden = lista.length > 0 || estado.carregando || estado.erroCarga;
+        $("msgVazio").hidden = lista.length > 0 || estado.carregando;
         var html = "";
         lista.forEach(function (tx) {
           var receita = tx.kind === "receita";
@@ -842,20 +845,14 @@
       });
 
       function excluirTransacao(id) {
-        requisicao("DELETE", "/api/transactions/" + id).then(function (resp) {
-          if (!resp.ok && resp.status !== 204) {
-            return mensagemErro(resp).then(function (msg) { throw new Error(msg); });
-          }
-          estado.transacoes = estado.transacoes.filter(function (t) { return t.id !== id; });
-          estado.confirmandoExclusao = null;
-          renderizar();
-        }).catch(function (err) {
-          estado.confirmandoExclusao = null;
-          renderizarLista();
+        estado.transacoes = estado.transacoes.filter(function (t) { return t.id !== id; });
+        estado.confirmandoExclusao = null;
+        if (!salvar()) {
           var el = $("msgErroAcao");
-          el.textContent = "Não foi possível salvar: " + (err && err.message ? err.message : "erro de rede");
+          el.textContent = "Não foi possível salvar a exclusão neste navegador.";
           el.hidden = false;
-        });
+        }
+        renderizar();
       }
 
       function atualizarDatalist() {
@@ -972,37 +969,23 @@
         $("btnEnviar").disabled = true;
         $("formErro").hidden = true;
 
-        var prom = editando
-          ? requisicao("PUT", "/api/transactions/" + editando, corpo)
-          : requisicao("POST", "/api/transactions", corpo);
-
-        prom.then(function (resp) {
-          if (!resp.ok) {
-            return mensagemErro(resp).then(function (msg) { throw new Error(msg); });
-          }
-          return resp.json().catch(function () { return null; });
-        }).then(function (salva) {
-          if (salva && salva.id) {
-            if (editando) {
-              estado.transacoes = estado.transacoes.map(function (t) { return t.id === editando ? salva : t; });
-            } else {
-              estado.transacoes.push(salva);
-            }
-            estado.salvando = false;
-            $("btnEnviar").disabled = false;
-            fecharFormulario();
-            renderizar();
-          } else {
-            estado.salvando = false;
-            $("btnEnviar").disabled = false;
-            fecharFormulario();
-            carregar();
-          }
-        }).catch(function (err) {
+        if (editando) {
+          corpo.id = editando;
+          estado.transacoes = estado.transacoes.map(function (t) { return t.id === editando ? corpo : t; });
+        } else {
+          corpo.id = proximoId++;
+          estado.transacoes.push(corpo);
+        }
+        if (!salvar()) {
           estado.salvando = false;
           $("btnEnviar").disabled = false;
-          mostrarErroForm("Não foi possível salvar: " + (err && err.message ? err.message : "erro de rede"));
-        });
+          mostrarErroForm("Não foi possível salvar neste navegador.");
+          return;
+        }
+        estado.salvando = false;
+        $("btnEnviar").disabled = false;
+        fecharFormulario();
+        renderizar();
       });
 
       renderizar();
