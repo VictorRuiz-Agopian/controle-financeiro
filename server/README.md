@@ -79,23 +79,13 @@ são inseridos uma vez.
 ## Front-end e o demo online
 
 O front-end publicado é o arquivo `index.html` estático único na raiz
-do projeto (`controle-financeiro/`), em JavaScript + CSS. Ele aponta
-para a API por meio de uma única linha no topo do arquivo:
+do projeto (`controle-financeiro/`), em JavaScript + CSS. O demo online
+guarda os dados só no navegador de cada visitante (localStorage) e não
+faz nenhuma requisição a este backend — cada visitante vê apenas as
+próprias transações, e um botão "Restaurar exemplos" volta as 7
+transações de exemplo.
 
-```js
-var API_BASE = "https://controle-financeiro-1132.onrender.com";
-```
-
-Por padrão ele usa o backend hospedado no Render (plano gratuito).
-Para apontar para um backend local, basta trocar essa linha para:
-
-```js
-var API_BASE = "http://127.0.0.1:8000";
-```
-
-O demo público no GitHub Pages já está ligado a este backend hospedado
-no Render (plano gratuito): ele lê e grava as transações pela API,
-então os dados são **compartilhados entre os visitantes** — se alguém
-apagar um exemplo, ele some para todos até o serviço reiniciar e os
-7 exemplos voltarem. No plano gratuito o serviço hiberna após
-inatividade e a primeira requisição pode levar ~50s ou mais.
+Este backend continua no repositório como a parte full-stack do
+projeto: rode-o localmente (veja "Como rodar" acima) para testar a API
+— por exemplo, com `curl http://127.0.0.1:8000/api/transactions` ou
+pela documentação interativa em `/docs`.
