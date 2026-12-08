@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="data:," />
+    <title>Controle Financeiro</title>
+    <script>
+      // Aplica o tema salvo antes da pintura para não piscar.
+      (function () {
+        var tema = "escuro";
+        try {
+          var salvo = localStorage.getItem("controle-financeiro:tema");
+          if (salvo === "claro" || salvo === "escuro") tema = salvo;
+        } catch (e) {}
+        document.documentElement.setAttribute("data-tema", tema);
+      })();
+    </script>
+    <style>
+      :root {
+        --fundo: #0c1210;
+        --superficie: #16201c;
+        --superficie-2: #1d2a24;
+        --borda: #26352e;
+        --texto: #eef4f1;
+        --texto-suave: #9db3a8;
+        --destaque: #34d399;
+        --destaque-texto: #06281c;
+        --receita: #34d399;
+        --despesa: #f87171;
+        --barra-receita: #059669;
+        --barra-despesa: #dc2626;
+        --campo: #0f1713;
+        --erro-fundo: #3a1d1d;
+        color-scheme: dark;
+      }
+      [data-tema="claro"] {
+        --fundo: #f4f7f5;
+        --superficie: #ffffff;
+        --superficie-2: #eef3f0;
+        --borda: #d9e2dc;
+        --texto: #14201b;
+        --texto-suave: #5c6f65;
+        --destaque: #065f46;
+        --destaque-texto: #ffffff;
+        --receita: #059669;
+        --despesa: #dc2626;
+        --barra-receita: #059669;
+        --barra-despesa: #dc2626;
+        --campo: #ffffff;
+        --erro-fundo: #fdecec;
+        color-scheme: light;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--fundo);
+        color: var(--texto);
+        font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+        line-height: 1.45;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, input, select { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      .coluna {
+        max-width: 48rem;
+        margin: 0 auto;
+        padding: 1.25rem 1rem 2.5rem;
+      }
+
+      /* ---------- Cabeçalho ---------- */
+      header.topo {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        margin-bottom: 1.5rem;
+      }
+      header.topo h1 {
+        font-size: 1.45rem;
+        font-weight: 700;
+        margin: 0;
+        letter-spacing: -0.01em;
+      }
+      .selo-demo {
+        background: var(--superficie-2);
+        border: 1px solid var(--borda);
+        color: var(--destaque);
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 0.22rem 0.6rem;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .btn-tema {
+        margin-left: auto;
+        width: 2.75rem;
+        height: 2.75rem;
+        min-height: 2.75rem;
+        border-radius: 50%;
+        border: 1px solid var(--borda);
+        background: var(--superficie);
+        color: var(--texto);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      .btn-tema svg { width: 1.25rem; height: 1.25rem; }
+
+      /* ---------- Saldo ---------- */
+      .saldo-rotulo { color: var(--texto-suave); font-size: 0.9rem; margin: 0; }
+      .saldo-valor {
+        font-size: 2.4rem;
+        font-weight: 800;
+        margin: 0.1rem 0 1rem;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      .saldo-valor.negativo, .negativo { color: var(--despesa); }
+      .cartoes-mes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+      }
+      .cartao {
+        background: var(--superficie);
+        border: 1px solid var(--borda);
+        border-radius: 0.9rem;
+        padding: 0.9rem 1rem;
+      }
+      .cartao .rotulo { font-size: 0.85rem; color: var(--texto-suave); margin: 0 0 0.25rem; }
+      .cartao .valor { font-size: 1.25rem; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+      .valor-receita { color: var(--receita); }
+      .valor-despesa { color: var(--despesa); }
+      .resultado-mes { margin: 0.85rem 0 0; font-size: 0.98rem; font-weight: 600; }
+      .resultado-mes.positivo { color: var(--receita); }
+      .resultado-mes.negativo { color: var(--despesa); }
+
+      /* ---------- Navegação de mês ---------- */
+      .barra-mes {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin: 1.6rem 0 1rem;
+      }
+      .nav-mes {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        flex: 1 1 auto;
+        justify-content: center;
+        min-width: 13rem;
+      }
+      .btn-seta {
+        width: 2.75rem;
+        height: 2.75rem;
+        min-height: 2.75rem;
+        border-radius: 50%;
+        border: 1px solid var(--borda);
+        background: var(--superficie);
+        color: var(--texto);
+        font-size: 1.15rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      .mes-atual {
+        font-size: 1.08rem;
+        font-weight: 700;
+        text-align: center;
+        min-width: 10.5rem;
+      }
+      .btn-nova {
+        background: var(--destaque);
+        color: var(--destaque-texto);
+        border: none;
+        border-radius: 999px;
+        padding: 0 1.1rem;
+        min-height: 2.75rem;
+        font-weight: 700;
+        font-size: 0.95rem;
+        white-space: nowrap;
+      }
+
+      /* ---------- Cartões de seção ---------- */
+      .secao {
+        background: var(--superficie);
+        border: 1px solid var(--borda);
+        border-radius: 0.9rem;
+        padding: 1rem;
+        margin-bottom: 1rem;
+      }
+      .secao h2 { font-size: 1.02rem; font-weight: 700; margin: 0 0 0.9rem; }
+
+      /* ---------- Formulário ---------- */
+      .form-cabecalho {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.9rem;
+      }
+      .form-cabecalho h2 { margin: 0; }
+      .btn-fechar {
+        width: 2.5rem;
+        height: 2.5rem;
+        min-height: 2.5rem;
+        border-radius: 50%;
+        border: 1px solid var(--borda);
+        background: transparent;
+        color: var(--texto);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .btn-fechar svg { width: 1.05rem; height: 1.05rem; }
+      .campo { margin-bottom: 0.85rem; }
+      .campo label {
+        display: block;
+        font-size: 0.88rem;
+        font-weight: 600;
+        margin-bottom: 0.35rem;
+      }
+      .campo input[type="text"], .campo input[type="date"] {
+        width: 100%;
+        min-height: 2.9rem;
+        border: 1px solid var(--borda);
+        border-radius: 0.6rem;
+        background: var(--campo);
+        padding: 0.55rem 0.75rem;
+      }
+      .campo input:focus { outline: 2px solid var(--destaque); outline-offset: 0; border-color: var(--destaque); }
+      .tipo-grupo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+      .btn-tipo {
+        min-height: 2.9rem;
+        border-radius: 0.6rem;
+        border: 1px solid var(--borda);
+        background: var(--campo);
+        color: var(--texto-suave);
+        font-weight: 700;
+      }
+      .btn-tipo.sel-receita { background: var(--receita); border-color: var(--receita); color: #06281c; }
+      .btn-tipo.sel-despesa { background: var(--despesa); border-color: var(--despesa); color: #2b0d0d; }
+      [data-tema="claro"] .btn-tipo.sel-receita { color: #ffffff; }
+      [data-tema="claro"] .btn-tipo.sel-despesa { color: #ffffff; }
+      .btn-enviar {
+        width: 100%;
+        min-height: 3rem;
+        border: none;
+        border-radius: 0.6rem;
+        background: var(--destaque);
+        color: var(--destaque-texto);
+        font-weight: 700;
+        font-size: 1rem;
+      }
+      .btn-enviar:disabled { opacity: 0.55; cursor: default; }
+      .form-erro {
+        background: var(--erro-fundo);
+        color: var(--despesa);
+        border-radius: 0.6rem;
+        padding: 0.65rem 0.8rem;
+        font-size: 0.92rem;
+        font-weight: 600;
+        margin-bottom: 0.85rem;
+      }
+
+      /* ---------- Gráfico ---------- */
+      .grafico-wrap { position: relative; }
+      .grafico-wrap svg { width: 100%; height: auto; display: block; }
+      .legenda { display: flex; gap: 1.2rem; margin-top: 0.6rem; font-size: 0.88rem; color: var(--texto-suave); }
+      .legenda span { display: inline-flex; align-items: center; gap: 0.4rem; }
+      .legenda .ponto { width: 0.7rem; height: 0.7rem; border-radius: 0.2rem; display: inline-block; }
+      .tooltip {
+        position: absolute;
+        pointer-events: none;
+        background: var(--superficie-2);
+        border: 1px solid var(--borda);
+        color: var(--texto);
+        border-radius: 0.55rem;
+        padding: 0.5rem 0.65rem;
+        font-size: 0.82rem;
+        line-height: 1.5;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+        opacity: 0;
+        transition: opacity 0.12s ease;
+        z-index: 3;
+        white-space: nowrap;
+      }
+      .tooltip.visivel { opacity: 1; }
+      .tooltip .tt-mes { font-weight: 700; display: block; }
+
+      /* ---------- Despesas por categoria ---------- */
+      .cat-linha { margin-bottom: 0.8rem; }
+      .cat-linha:last-child { margin-bottom: 0; }
+      .cat-topo { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.94rem; margin-bottom: 0.3rem; }
+      .cat-topo .cat-valor { color: var(--despesa); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .cat-trilha { height: 0.5rem; background: var(--superficie-2); border-radius: 999px; overflow: hidden; }
+      .cat-barra { height: 100%; background: var(--despesa); border-radius: 999px; }
+
+      /* ---------- Lista de transações ---------- */
+      .tx-lista { list-style: none; margin: 0; padding: 0; }
+      .tx-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.8rem 0;
+        border-bottom: 1px solid var(--borda);
+      }
+      .tx-item:last-child { border-bottom: none; padding-bottom: 0.2rem; }
+      .tx-item:first-child { padding-top: 0.2rem; }
+      .tx-icone {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      .tx-icone svg { width: 1.1rem; height: 1.1rem; }
+      .tx-icone.receita { background: rgba(52, 211, 153, 0.14); color: var(--receita); }
+      .tx-icone.despesa { background: rgba(248, 113, 113, 0.14); color: var(--despesa); }
+      [data-tema="claro"] .tx-icone.receita { background: rgba(5, 150, 105, 0.12); }
+      [data-tema="claro"] .tx-icone.despesa { background: rgba(220, 38, 38, 0.10); }
+      .tx-info { flex: 1 1 auto; min-width: 0; }
+      .tx-desc { font-weight: 700; font-size: 0.97rem; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+      .tx-meta { color: var(--texto-suave); font-size: 0.84rem; margin-top: 0.1rem; }
+      .selo-exemplo {
+        background: var(--superficie-2);
+        border: 1px solid var(--borda);
+        color: var(--texto-suave);
+        font-size: 0.68rem;
+        font-weight: 600;
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+      }
+      .tx-valor { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .tx-acoes { display: flex; gap: 0.25rem; flex: none; }
+      .btn-icone {
+        width: 2.5rem;
+        height: 2.5rem;
+        min-height: 2.5rem;
+        border: none;
+        border-radius: 0.55rem;
+        background: transparent;
+        color: var(--texto-suave);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .btn-icone svg { width: 1.1rem; height: 1.1rem; }
+      .btn-icone:hover { background: var(--superficie-2); color: var(--texto); }
+      .btn-confirmar-excluir {
+        min-height: 2.5rem;
+        border: none;
+        border-radius: 0.55rem;
+        background: var(--despesa);
+        color: #2b0d0d;
+        font-weight: 700;
+        padding: 0 0.7rem;
+      }
+      [data-tema="claro"] .btn-confirmar-excluir { color: #ffffff; }
+      .btn-nao {
+        min-height: 2.5rem;
+        border: 1px solid var(--borda);
+        border-radius: 0.55rem;
+        background: transparent;
+        color: var(--texto);
+        font-weight: 600;
+        padding: 0 0.7rem;
+      }
+      .vazio, .carregando, .erro-carga { color: var(--texto-suave); font-size: 0.95rem; margin: 0.2rem 0; }
+      .erro-carga { color: var(--despesa); font-weight: 600; }
+      .btn-repetir {
+        margin-top: 0.7rem;
+        min-height: 2.75rem;
+        border: none;
+        border-radius: 999px;
+        background: var(--destaque);
+        color: var(--destaque-texto);
+        font-weight: 700;
+        padding: 0 1.2rem;
+      }
+      .dica-carga { color: var(--texto-suave); font-size: 0.84rem; margin-top: 0.35rem; }
+
+      footer.rodape {
+        text-align: center;
+        color: var(--texto-suave);
+        font-size: 0.85rem;
+        margin-top: 1.8rem;
+      }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="coluna">
+      <header class="topo">
+        <h1>Controle Financeiro</h1>
+        <span class="selo-demo">Demonstração</span>
+        <button class="btn-tema" id="btnTema" type="button" aria-label="Alternar tema"></button>
+      </header>
+
+      <section aria-label="Saldo">
+        <p class="saldo-rotulo">Saldo total</p>
+        <p class="saldo-valor" id="saldoValor">Carregando…</p>
+        <div class="cartoes-mes">
+          <div class="cartao">
+            <p class="rotulo">Receitas do mês</p>
+            <p class="valor valor-receita" id="receitasMes">Carregando…</p>
+          </div>
+          <div class="cartao">
+            <p class="rotulo">Despesas do mês</p>
+            <p class="valor valor-despesa" id="despesasMes">Carregando…</p>
+          </div>
+        </div>
+        <p class="resultado-mes" id="resultadoMes"></p>
+      </section>
+
+      <div class="barra-mes">
+        <div class="nav-mes">
+          <button class="btn-seta" id="mesAnterior" type="button" aria-label="Mês anterior">&lt;</button>
+          <span class="mes-atual" id="mesAtual"></span>
+          <button class="btn-seta" id="mesSeguinte" type="button" aria-label="Mês seguinte">&gt;</button>
+        </div>
+        <button class="btn-nova" id="btnNova" type="button">+ Nova transação</button>
+      </div>
+
+      <section class="secao" id="formCartao" hidden>
+        <div class="form-cabecalho">
+          <h2 id="formTitulo">Nova transação</h2>
+          <button class="btn-fechar" id="btnFecharForm" type="button" aria-label="Fechar formulário">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+          </button>
+        </div>
+        <div class="form-erro" id="formErro" hidden></div>
+        <form id="formTx" novalidate>
+          <div class="campo">
+            <label>Tipo</label>
+            <div class="tipo-grupo">
+              <button class="btn-tipo" id="tipoReceita" type="button">receita</button>
+              <button class="btn-tipo" id="tipoDespesa" type="button">despesa</button>
+            </div>
+          </div>
+          <div class="campo">
+            <label for="campoDescricao">Descrição</label>
+            <input type="text" id="campoDescricao" placeholder="Ex.: Supermercado, Salário…" maxlength="120" autocomplete="off" />
+          </div>
+          <div class="campo">
+            <label for="campoValor">Valor (R$)</label>
+            <input type="text" id="campoValor" placeholder="0,00" inputmode="decimal" autocomplete="off" />
+          </div>
+          <div class="campo">
+            <label for="campoData">Data</label>
+            <input type="date" id="campoData" required />
+          </div>
+          <div class="campo">
+            <label for="campoCategoria">Categoria</label>
+            <input type="text" id="campoCategoria" placeholder="Escolha ou digite uma categoria" maxlength="60" list="listaCategorias" autocomplete="off" />
+            <datalist id="listaCategorias"></datalist>
+          </div>
+          <button class="btn-enviar" id="btnEnviar" type="submit">Adicionar transação</button>
+        </form>
+      </section>
+
+      <div id="areaConteudo">
+        <section class="secao" id="secaoGrafico" hidden>
+          <h2>Receitas x despesas — últimos 6 meses</h2>
+          <div class="grafico-wrap" id="graficoWrap">
+            <div id="graficoSvg"></div>
+            <div class="tooltip" id="graficoTip"></div>
+          </div>
+          <div class="legenda">
+            <span><span class="ponto" style="background:#059669"></span>Receitas</span>
+            <span><span class="ponto" style="background:#dc2626"></span>Despesas</span>
+          </div>
+        </section>
+
+        <section class="secao" id="secaoCategorias" hidden>
+          <h2>Despesas por categoria no mês</h2>
+          <div id="listaCategoriasMes"></div>
+        </section>
+
+        <section class="secao" id="secaoLista">
+          <h2 id="tituloLista">Transações</h2>
+          <p class="carregando" id="msgCarregando">Carregando transações salvas…</p>
+          <p class="dica-carga" id="dicaCarga">A primeira carga pode demorar um pouco enquanto o servidor acorda.</p>
+          <div id="blocoErro" hidden>
+            <p class="erro-carga">Não foi possível carregar as transações do banco de dados.</p>
+            <button class="btn-repetir" id="btnRepetir" type="button">Tentar novamente</button>
+          </div>
+          <p class="erro-carga" id="msgErroAcao" hidden></p>
+          <p class="vazio" id="msgVazio" hidden>Nenhuma transação neste mês. Toque em “Nova transação” para lançar a primeira.</p>
+          <ul class="tx-lista" id="listaTx"></ul>
+        </section>
+      </div>
+
+      <footer class="rodape">Site demonstrativo — criado para fins de portfólio.</footer>
+    </div>
+
+    <script>
+      "use strict";
+      var API_BASE = "https://controle-financeiro-1132.onrender.com";
+      var CATEGORIAS_BASE = ["Salário", "Trabalho extra", "Alimentação", "Moradia", "Transporte", "Contas e serviços", "Saúde", "Lazer", "Educação", "Compras", "Outros"];
+      var TIMEOUT_MS = 120000;
+      var TENTATIVAS = 3;
+
+      var fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+      var estado = {
+        transacoes: [],
+        carregando: true,
+        erroCarga: false,
+        ano: null,
+        mes: null, // 0-11
+        formAberto: false,
+        editandoId: null,
+        tipo: "despesa",
+        confirmandoExclusao: null,
+        salvando: false
+      };
+
+      var hoje = new Date();
+      estado.ano = hoje.getFullYear();
+      estado.mes = hoje.getMonth();
+
+      function $(id) { return document.getElementById(id); }
+      function pad2(n) { return (n < 10 ? "0" : "") + n; }
+      function capitalizar(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+      function nomeMesLongo(ano, mes) {
+        var nome = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date(ano, mes, 1));
+        return capitalizar(nome) + " de " + ano;
+      }
+      function nomeMesCurto(ano, mes) {
+        return new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(new Date(ano, mes, 1)).replace(".", "");
+      }
+      function dataCurta(iso) {
+        var partes = iso.split("-");
+        var d = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+        return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(d);
+      }
+      function mesmoMes(tx, ano, mes) {
+        var p = tx.date.split("-");
+        return Number(p[0]) === ano && Number(p[1]) - 1 === mes;
+      }
+      function valorTx(tx) { return tx.amount_cents / 100; }
+
+      /* ---------------- Tema ---------------- */
+      function iconeTema() {
+        var escuro = document.documentElement.getAttribute("data-tema") !== "claro";
+        $("btnTema").innerHTML = escuro
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.2A8.1 8.1 0 1 1 10.8 4 6.6 6.6 0 0 0 20 13.2z"/></svg>';
+      }
+      $("btnTema").addEventListener("click", function () {
+        var atual = document.documentElement.getAttribute("data-tema") === "claro" ? "claro" : "escuro";
+        var novo = atual === "claro" ? "escuro" : "claro";
+        document.documentElement.setAttribute("data-tema", novo);
+        try { localStorage.setItem("controle-financeiro:tema", novo); } catch (e) {}
+        iconeTema();
+      });
+      iconeTema();
+
+      /* ---------------- API ---------------- */
+      function requisicao(metodo, caminho, corpo, timeoutMs) {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || TIMEOUT_MS);
+        var opcoes = { method: metodo, signal: ctrl.signal, headers: {} };
+        if (corpo !== undefined) {
+          opcoes.headers["Content-Type"] = "application/json";
+          opcoes.body = JSON.stringify(corpo);
+        }
+        return fetch(API_BASE + caminho, opcoes).then(function (resp) {
+          clearTimeout(timer);
+          return resp;
+        }, function (err) {
+          clearTimeout(timer);
+          throw err;
+        });
+      }
+
+      function mensagemErro(resp) {
+        return resp.text().then(function (texto) {
+          var msg = "";
+          try {
+            var j = JSON.parse(texto);
+            msg = j.detail || j.error || j.message || "";
+          } catch (e) { msg = texto; }
+          if (!msg) msg = "erro " + resp.status;
+          return msg;
+        });
+      }
+
+      function carregar() {
+        estado.carregando = true;
+        estado.erroCarga = false;
+        renderizar();
+        var tentativa = 0;
+        function tentar() {
+          tentativa++;
+          return requisicao("GET", "/api/transactions").then(function (resp) {
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            return resp.json();
+          }).then(function (lista) {
+            estado.transacoes = Array.isArray(lista) ? lista : [];
+            estado.carregando = false;
+            renderizar();
+          }).catch(function () {
+            if (tentativa < TENTATIVAS) {
+              return new Promise(function (res) { setTimeout(res, 3000); }).then(tentar);
+            }
+            estado.carregando = false;
+            estado.erroCarga = true;
+            renderizar();
+          });
+        }
+        return tentar();
+      }
+      $("btnRepetir").addEventListener("click", carregar);
+
+      /* ---------------- Cálculos ---------------- */
+      function totaisMes(ano, mes) {
+        var receitas = 0, despesas = 0;
+        estado.transacoes.forEach(function (tx) {
+          if (!mesmoMes(tx, ano, mes)) return;
+          if (tx.kind === "receita") receitas += valorTx(tx); else despesas += valorTx(tx);
+        });
+        return { receitas: receitas, despesas: despesas };
+      }
+      function saldoTotal() {
+        var total = 0;
+        estado.transacoes.forEach(function (tx) {
+          total += tx.kind === "receita" ? valorTx(tx) : -valorTx(tx);
+        });
+        return total;
+      }
+      function transacoesDoMes() {
+        return estado.transacoes.filter(function (tx) { return mesmoMes(tx, estado.ano, estado.mes); })
+          .sort(function (a, b) {
+            if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+            return b.id - a.id;
+          });
+      }
+
+      /* ---------------- Renderização ---------------- */
+      function renderizar() {
+        $("mesAtual").textContent = nomeMesLongo(estado.ano, estado.mes);
+        $("tituloLista").textContent = "Transações de " + capitalizar(new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date(estado.ano, estado.mes, 1)));
+
+        $("msgCarregando").hidden = !estado.carregando;
+        $("dicaCarga").hidden = !estado.carregando;
+        $("blocoErro").hidden = estado.carregando || !estado.erroCarga;
+
+        if (estado.carregando) {
+          $("saldoValor").textContent = "Carregando…";
+          $("saldoValor").classList.remove("negativo");
+          $("receitasMes").textContent = "Carregando…";
+          $("despesasMes").textContent = "Carregando…";
+          $("resultadoMes").textContent = "";
+          $("secaoGrafico").hidden = true;
+          $("secaoCategorias").hidden = true;
+          $("msgVazio").hidden = true;
+          $("listaTx").innerHTML = "";
+          return;
+        }
+        if (estado.erroCarga) {
+          $("saldoValor").textContent = "—";
+          $("receitasMes").textContent = "—";
+          $("despesasMes").textContent = "—";
+          $("resultadoMes").textContent = "";
+          $("secaoGrafico").hidden = true;
+          $("secaoCategorias").hidden = true;
+          $("msgVazio").hidden = true;
+          $("listaTx").innerHTML = "";
+          return;
+        }
+
+        var saldo = saldoTotal();
+        $("saldoValor").textContent = fmtBRL.format(saldo);
+        $("saldoValor").classList.toggle("negativo", saldo < 0);
+
+        var totais = totaisMes(estado.ano, estado.mes);
+        $("receitasMes").textContent = fmtBRL.format(totais.receitas);
+        $("despesasMes").textContent = fmtBRL.format(totais.despesas);
+        var resultado = totais.receitas - totais.despesas;
+        var resEl = $("resultadoMes");
+        resEl.textContent = "Resultado do mês: " + fmtBRL.format(resultado);
+        resEl.className = "resultado-mes " + (resultado >= 0 ? "positivo" : "negativo");
+
+        renderizarGrafico();
+        renderizarCategorias(totais);
+        renderizarLista();
+        atualizarDatalist();
+      }
+
+      function renderizarCategorias() {
+        var porCategoria = {};
+        estado.transacoes.forEach(function (tx) {
+          if (tx.kind !== "despesa" || !mesmoMes(tx, estado.ano, estado.mes)) return;
+          porCategoria[tx.category] = (porCategoria[tx.category] || 0) + valorTx(tx);
+        });
+        var nomes = Object.keys(porCategoria);
+        if (!nomes.length) { $("secaoCategorias").hidden = true; return; }
+        nomes.sort(function (a, b) { return porCategoria[b] - porCategoria[a]; });
+        var maior = porCategoria[nomes[0]];
+        var html = "";
+        nomes.forEach(function (nome) {
+          var pct = maior > 0 ? (porCategoria[nome] / maior) * 100 : 0;
+          html += '<div class="cat-linha"><div class="cat-topo"><span>' + escapar(nome) + '</span>' +
+            '<span class="cat-valor">' + fmtBRL.format(porCategoria[nome]) + '</span></div>' +
+            '<div class="cat-trilha"><div class="cat-barra" style="width:' + pct.toFixed(1) + '%"></div></div></div>';
+        });
+        $("listaCategoriasMes").innerHTML = html;
+        $("secaoCategorias").hidden = false;
+      }
+
+      function renderizarGrafico() {
+        var meses = [];
+        for (var i = 5; i >= 0; i--) {
+          var d = new Date(estado.ano, estado.mes - i, 1);
+          var t = totaisMes(d.getFullYear(), d.getMonth());
+          meses.push({ ano: d.getFullYear(), mes: d.getMonth(), receitas: t.receitas, despesas: t.despesas });
+        }
+        var maximo = 0;
+        meses.forEach(function (m) { maximo = Math.max(maximo, m.receitas, m.despesas); });
+        if (maximo <= 0) maximo = 100;
+
+        var W = 720, H = 264, topo = 14, base = 30, esq = 74, dir = 8;
+        var plotW = W - esq - dir, plotH = H - topo - base;
+        function y(v) { return topo + plotH - (v / maximo) * plotH; }
+
+        var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Gráfico de barras de receitas e despesas dos últimos 6 meses">';
+        // Linhas de grade e eixo Y (4 divisões)
+        for (var g = 0; g <= 4; g++) {
+          var v = (maximo / 4) * g;
+          var yy = y(v);
+          svg += '<line x1="' + esq + '" y1="' + yy + '" x2="' + (W - dir) + '" y2="' + yy + '" stroke="var(--borda)" stroke-width="1"/>';
+          svg += '<text x="' + (esq - 8) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11.5" fill="var(--texto-suave)">' + fmtBRL.format(v) + '</text>';
+        }
+        var grupoW = plotW / 6;
+        var barraW = Math.min(30, grupoW * 0.3);
+        meses.forEach(function (m, idx) {
+          var cx = esq + grupoW * idx + grupoW / 2;
+          var xr = cx - barraW - 3, xd = cx + 3;
+          var hr = (m.receitas / maximo) * plotH, hd = (m.despesas / maximo) * plotH;
+          svg += '<g class="barra-grupo" data-idx="' + idx + '">';
+          svg += '<rect x="' + (esq + grupoW * idx) + '" y="' + topo + '" width="' + grupoW + '" height="' + plotH + '" fill="transparent"/>';
+          if (m.receitas > 0) svg += '<rect x="' + xr + '" y="' + y(m.receitas) + '" width="' + barraW + '" height="' + hr + '" rx="3" fill="#059669"/>';
+          if (m.despesas > 0) svg += '<rect x="' + xd + '" y="' + y(m.despesas) + '" width="' + barraW + '" height="' + hd + '" rx="3" fill="#dc2626"/>';
+          svg += '<text x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="var(--texto-suave)">' + nomeMesCurto(m.ano, m.mes) + '</text>';
+          svg += '</g>';
+        });
+        svg += '</svg>';
+        $("graficoSvg").innerHTML = svg;
+        $("secaoGrafico").hidden = false;
+
+        var tip = $("graficoTip");
+        var wrap = $("graficoWrap");
+        var grupos = wrap.querySelectorAll(".barra-grupo");
+        grupos.forEach(function (gEl) {
+          function mostrar(ev) {
+            var m = meses[Number(gEl.getAttribute("data-idx"))];
+            tip.innerHTML = '<span class="tt-mes">' + nomeMesLongo(m.ano, m.mes) + '</span>' +
+              'Receitas: ' + fmtBRL.format(m.receitas) + '<br>Despesas: ' + fmtBRL.format(m.despesas);
+            tip.classList.add("visivel");
+            posicionar(ev);
+          }
+          function posicionar(ev) {
+            var r = wrap.getBoundingClientRect();
+            var x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+            var yPos = (ev.touches ? ev.touches[0].clientY : ev.clientY) - r.top;
+            var tx = Math.min(Math.max(x + 12, 4), r.width - tip.offsetWidth - 4);
+            tip.style.left = tx + "px";
+            tip.style.top = Math.max(yPos - 10, 0) + "px";
+          }
+          function esconder() { tip.classList.remove("visivel"); }
+          gEl.addEventListener("mouseenter", mostrar);
+          gEl.addEventListener("mousemove", posicionar);
+          gEl.addEventListener("mouseleave", esconder);
+          gEl.addEventListener("click", mostrar);
+        });
+      }
+
+      function escapar(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      var SVG_SETA_CIMA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+      var SVG_SETA_BAIXO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>';
+      var SVG_LAPIS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+      var SVG_LIXEIRA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+
+      function renderizarLista() {
+        $("msgErroAcao").hidden = true;
+        var lista = transacoesDoMes();
+        $("msgVazio").hidden = lista.length > 0 || estado.carregando || estado.erroCarga;
+        var html = "";
+        lista.forEach(function (tx) {
+          var receita = tx.kind === "receita";
+          html += '<li class="tx-item" data-id="' + tx.id + '">' +
+            '<span class="tx-icone ' + tx.kind + '">' + (receita ? SVG_SETA_CIMA : SVG_SETA_BAIXO) + '</span>' +
+            '<div class="tx-info"><div class="tx-desc">' + escapar(tx.description) +
+            (tx.is_example ? '<span class="selo-exemplo">Exemplo</span>' : '') +
+            '</div><div class="tx-meta">' + escapar(tx.category) + ' · ' + dataCurta(tx.date) + '</div></div>' +
+            '<span class="tx-valor ' + (receita ? "valor-receita" : "valor-despesa") + '">' + (receita ? "+" : "−") + " " + fmtBRL.format(valorTx(tx)) + '</span>';
+          if (estado.confirmandoExclusao === tx.id) {
+            html += '<span class="tx-acoes">' +
+              '<button type="button" class="btn-confirmar-excluir" data-acao="confirmar-exclusao" data-id="' + tx.id + '">Excluir?</button>' +
+              '<button type="button" class="btn-nao" data-acao="cancelar-exclusao" data-id="' + tx.id + '">Não</button></span>';
+          } else {
+            html += '<span class="tx-acoes">' +
+              '<button type="button" class="btn-icone" data-acao="editar" data-id="' + tx.id + '" aria-label="Editar transação">' + SVG_LAPIS + '</button>' +
+              '<button type="button" class="btn-icone" data-acao="excluir" data-id="' + tx.id + '" aria-label="Excluir transação">' + SVG_LIXEIRA + '</button></span>';
+          }
+          html += '</li>';
+        });
+        $("listaTx").innerHTML = html;
+      }
+
+      $("listaTx").addEventListener("click", function (ev) {
+        var btn = ev.target.closest("button[data-acao]");
+        if (!btn) return;
+        var id = Number(btn.getAttribute("data-id"));
+        var acao = btn.getAttribute("data-acao");
+        if (acao === "editar") {
+          var tx = estado.transacoes.find(function (t) { return t.id === id; });
+          if (tx) abrirFormulario(tx);
+        } else if (acao === "excluir") {
+          estado.confirmandoExclusao = id;
+          renderizarLista();
+        } else if (acao === "cancelar-exclusao") {
+          estado.confirmandoExclusao = null;
+          renderizarLista();
+        } else if (acao === "confirmar-exclusao") {
+          excluirTransacao(id);
+        }
+      });
+
+      function excluirTransacao(id) {
+        requisicao("DELETE", "/api/transactions/" + id).then(function (resp) {
+          if (!resp.ok && resp.status !== 204) {
+            return mensagemErro(resp).then(function (msg) { throw new Error(msg); });
+          }
+          estado.transacoes = estado.transacoes.filter(function (t) { return t.id !== id; });
+          estado.confirmandoExclusao = null;
+          renderizar();
+        }).catch(function (err) {
+          estado.confirmandoExclusao = null;
+          renderizarLista();
+          var el = $("msgErroAcao");
+          el.textContent = "Não foi possível salvar: " + (err && err.message ? err.message : "erro de rede");
+          el.hidden = false;
+        });
+      }
+
+      function atualizarDatalist() {
+        var vistas = {};
+        var opcoes = CATEGORIAS_BASE.slice();
+        CATEGORIAS_BASE.forEach(function (c) { vistas[c] = true; });
+        estado.transacoes.forEach(function (tx) {
+          if (tx.category && !vistas[tx.category]) { vistas[tx.category] = true; opcoes.push(tx.category); }
+        });
+        $("listaCategorias").innerHTML = opcoes.map(function (c) { return '<option value="' + escapar(c) + '"></option>'; }).join("");
+      }
+
+      /* ---------------- Navegação de mês ---------------- */
+      function mudarMes(delta) {
+        var d = new Date(estado.ano, estado.mes + delta, 1);
+        estado.ano = d.getFullYear();
+        estado.mes = d.getMonth();
+        estado.confirmandoExclusao = null;
+        renderizar();
+      }
+      $("mesAnterior").addEventListener("click", function () { mudarMes(-1); });
+      $("mesSeguinte").addEventListener("click", function () { mudarMes(1); });
+
+      /* ---------------- Formulário ---------------- */
+      function definirTipo(tipo) {
+        estado.tipo = tipo;
+        $("tipoReceita").className = "btn-tipo" + (tipo === "receita" ? " sel-receita" : "");
+        $("tipoDespesa").className = "btn-tipo" + (tipo === "despesa" ? " sel-despesa" : "");
+      }
+      $("tipoReceita").addEventListener("click", function () { definirTipo("receita"); });
+      $("tipoDespesa").addEventListener("click", function () { definirTipo("despesa"); });
+
+      function dataHojeISO() {
+        var d = new Date();
+        return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+      }
+
+      function abrirFormulario(tx) {
+        estado.formAberto = true;
+        estado.confirmandoExclusao = null;
+        $("formErro").hidden = true;
+        if (tx) {
+          estado.editandoId = tx.id;
+          $("formTitulo").textContent = "Editar transação";
+          $("btnEnviar").textContent = "Salvar alterações";
+          definirTipo(tx.kind);
+          $("campoDescricao").value = tx.description;
+          $("campoValor").value = (tx.amount_cents / 100).toFixed(2).replace(".", ",");
+          $("campoData").value = tx.date;
+          $("campoCategoria").value = tx.category;
+        } else {
+          estado.editandoId = null;
+          $("formTitulo").textContent = "Nova transação";
+          $("btnEnviar").textContent = "Adicionar transação";
+          definirTipo("despesa");
+          $("campoDescricao").value = "";
+          $("campoValor").value = "";
+          $("campoData").value = dataHojeISO();
+          $("campoCategoria").value = "";
+        }
+        $("formCartao").hidden = false;
+        renderizarLista();
+        $("campoDescricao").focus();
+      }
+      function fecharFormulario() {
+        estado.formAberto = false;
+        estado.editandoId = null;
+        $("formCartao").hidden = true;
+        $("formErro").hidden = true;
+      }
+      $("btnNova").addEventListener("click", function () { abrirFormulario(null); });
+      $("btnFecharForm").addEventListener("click", fecharFormulario);
+
+      function analisarValor(texto) {
+        var s = String(texto || "").replace(/R\$\s?/g, "").replace(/\s/g, "").trim();
+        if (!s) return NaN;
+        if (s.indexOf(".") >= 0 && s.indexOf(",") >= 0) {
+          s = s.replace(/\./g, "").replace(",", ".");
+        } else if (s.indexOf(",") >= 0) {
+          s = s.replace(",", ".");
+        }
+        if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
+        return parseFloat(s);
+      }
+
+      function mostrarErroForm(msg) {
+        var el = $("formErro");
+        el.textContent = msg;
+        el.hidden = false;
+      }
+
+      $("formTx").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        if (estado.salvando) return;
+        var descricao = $("campoDescricao").value.trim();
+        if (!descricao) { mostrarErroForm("Informe uma descrição para a transação."); return; }
+        var valor = analisarValor($("campoValor").value);
+        if (isNaN(valor) || valor <= 0) { mostrarErroForm("Informe um valor válido, maior que zero (ex.: 250,00)."); return; }
+        var categoria = $("campoCategoria").value.trim();
+        if (!categoria) { mostrarErroForm("Informe uma categoria."); return; }
+        var data = $("campoData").value;
+        if (!data) { mostrarErroForm("Informe a data da transação."); return; }
+
+        var corpo = {
+          description: descricao,
+          amount_cents: Math.round(valor * 100),
+          kind: estado.tipo,
+          category: categoria,
+          date: data,
+          is_example: false
+        };
+        var editando = estado.editandoId;
+        estado.salvando = true;
+        $("btnEnviar").disabled = true;
+        $("formErro").hidden = true;
+
+        var prom = editando
+          ? requisicao("PUT", "/api/transactions/" + editando, corpo)
+          : requisicao("POST", "/api/transactions", corpo);
+
+        prom.then(function (resp) {
+          if (!resp.ok) {
+            return mensagemErro(resp).then(function (msg) { throw new Error(msg); });
+          }
+          return resp.json().catch(function () { return null; });
+        }).then(function (salva) {
+          if (salva && salva.id) {
+            if (editando) {
+              estado.transacoes = estado.transacoes.map(function (t) { return t.id === editando ? salva : t; });
+            } else {
+              estado.transacoes.push(salva);
+            }
+            estado.salvando = false;
+            $("btnEnviar").disabled = false;
+            fecharFormulario();
+            renderizar();
+          } else {
+            estado.salvando = false;
+            $("btnEnviar").disabled = false;
+            fecharFormulario();
+            carregar();
+          }
+        }).catch(function (err) {
+          estado.salvando = false;
+          $("btnEnviar").disabled = false;
+          mostrarErroForm("Não foi possível salvar: " + (err && err.message ? err.message : "erro de rede"));
+        });
+      });
+
+      renderizar();
+      carregar();
+    </script>
+  </body>
+</html>
